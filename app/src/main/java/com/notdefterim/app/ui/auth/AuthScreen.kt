@@ -142,7 +142,7 @@ fun AuthScreen(
             Text(
               text = stringResource(R.string.no_biometric_enrolled),
               style = MaterialTheme.typography.bodyLarge,
-              color = androidx.compose.ui.graphics.Color.Black,
+              color = MaterialTheme.colorScheme.onBackground,
               textAlign = TextAlign.Center
             )
           }

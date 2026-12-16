@@ -51,4 +51,13 @@ class AuthScreenScreenshotTest : ScreenshotTest() {
       onAuthenticate = {}
     )
   }
+
+  @Test
+  fun ekranKilidiYok_koyuTema() = snapshotScreen(darkTheme = true) {
+    AuthScreen(
+      authState = AuthState.Unauthenticated,
+      biometricSupport = BiometricSupport.NoneEnrolled,
+      onAuthenticate = {}
+    )
+  }
 }

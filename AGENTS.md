@@ -73,8 +73,8 @@ Kodda "kullanıcı kararı" yorumu olan yerler bilinçlidir. Şu an bilinenler:
 - Parola değiştirme hatırlatması tamamen kaldırıldı; geri getirme.
 - Notlarda varsayılan sıralama "Son kullanılan".
 - Not ekranında Kaydet düğmesi yok: yazmayı bırakınca 1 sn sonra kendiliğinden kaydedilir.
-  Etiket satırının sağında disket simgesi ve "Kaydediliyor… / Kaydedildi" yazısı hep durur
-  (kaydederken gri); her kayıttan sonra disketin üzerinde yeşil bir tik belirip kaybolur.
+  Etiket satırının sağında disket simgesi, altında "Kaydediliyor… / Kaydedildi" yazısı hep durur
+  (kaydederken gri); kaydedilince disketin üzerinde yeşil tik belirir ve kalır.
   Bulut simgesi bilerek kullanılmadı, buluta kaydediyormuş gibi yanıltıyor.
 
 ## Commit

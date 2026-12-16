@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -137,6 +138,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
@@ -1088,46 +1090,31 @@ fun NoteDetailScreen(
  */
 /**
  * Otomatik kaydın durumu: düğme değil, yalnız bilgi (kullanıcı kararı: Kaydet düğmesi yerine).
- * Disket simgesi ve yanında "Kaydediliyor… / Kaydedildi" hep durur; kaydederken soluk gri olur.
- * Her kayıt bitince disketin üzerinde yeşil bir tik belirip kaybolur.
+ * Disket simgesi ve altında "Kaydediliyor… / Kaydedildi" hep durur; kaydederken soluk gri olur.
+ * Kaydedilince disketin üzerinde yeşil tik belirir ve not yeniden değişene kadar kalır.
  * Yeri hep ayrılıdır (en uzun yazı kadar), yazı değişince etiketler kaymasın.
  */
 @Composable
 private fun SaveStatusIndicator(status: SaveStatus) {
   val saving = status == SaveStatus.SAVING
+  val saved = status == SaveStatus.SAVED
   val shown = status != SaveStatus.HIDDEN
-
-  // Yeşil tik yalnız bir kaydetmenin ardından çıkar; not açılırken çıkmaz
-  var wasSaving by remember { mutableStateOf(false) }
-  var showTick by remember { mutableStateOf(false) }
-  LaunchedEffect(status) {
-    when (status) {
-      SaveStatus.SAVING -> { wasSaving = true; showTick = false }
-      SaveStatus.SAVED -> if (wasSaving) {
-        wasSaving = false
-        showTick = true
-        kotlinx.coroutines.delay(1_200)
-        showTick = false
-      }
-      SaveStatus.HIDDEN -> { wasSaving = false; showTick = false }
-    }
-  }
 
   val baseColor = MaterialTheme.colorScheme.onSurfaceVariant
   val color by animateColorAsState(
     if (saving) baseColor.copy(alpha = 0.45f) else baseColor, tween(250), label = "saveColor"
   )
-  val tickAlpha by animateFloatAsState(if (showTick) 1f else 0f, tween(if (showTick) 200 else 600), label = "tickAlpha")
-  val tickScale by animateFloatAsState(if (showTick) 1f else 0.6f, tween(if (showTick) 200 else 600), label = "tickScale")
+  val tickAlpha by animateFloatAsState(if (saved) 1f else 0f, tween(if (saved) 250 else 150), label = "tickAlpha")
+  val tickScale by animateFloatAsState(if (saved) 1f else 0.6f, tween(if (saved) 250 else 150), label = "tickScale")
   val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
   val tickGreen = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
 
   val savingText = stringResource(R.string.save_status_saving)
   val savedText = stringResource(R.string.save_status_saved)
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
+  val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp)
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
     modifier = Modifier
-      .height(28.dp)
       .alpha(if (shown) 1f else 0f)
       .clearAndSetSemantics {
         if (shown) {
@@ -1136,18 +1123,19 @@ private fun SaveStatusIndicator(status: SaveStatus) {
         }
       }
   ) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(24.dp)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(22.dp)) {
       Icon(
         imageVector = Icons.Rounded.Save,
         contentDescription = null,
         tint = color,
         modifier = Modifier.size(20.dp)
       )
-      // Disketin üzerinde, sağ alt köşede beliren yeşil tik
+      // Disketin üzerinde, sağ alt köşede yeşil tik
       Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
           .align(Alignment.BottomEnd)
+          .offset(x = 3.dp, y = 2.dp)
           .size(14.dp)
           .graphicsLayer {
             alpha = tickAlpha
@@ -1164,19 +1152,18 @@ private fun SaveStatusIndicator(status: SaveStatus) {
         )
       }
     }
-    Spacer(Modifier.width(4.dp))
     // İki yazı üst üste durur, kutu uzun olanın genişliğini alır
-    Box {
+    Box(contentAlignment = Alignment.Center) {
       Text(
         text = savingText,
-        style = MaterialTheme.typography.labelSmall,
+        style = labelStyle,
         color = color,
         maxLines = 1,
         modifier = Modifier.alpha(if (saving) 1f else 0f)
       )
       Text(
         text = savedText,
-        style = MaterialTheme.typography.labelSmall,
+        style = labelStyle,
         color = color,
         maxLines = 1,
         modifier = Modifier.alpha(if (saving) 0f else 1f)

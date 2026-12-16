@@ -134,17 +134,19 @@ fun AuthScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
-        }
-      }
 
-      if (biometricSupport is BiometricSupport.NoneEnrolled) {
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-          text = stringResource(R.string.no_biometric_enrolled),
-          style = MaterialTheme.typography.bodyLarge,
-          color = androidx.compose.ui.graphics.Color.Black,
-          textAlign = TextAlign.Center
-        )
+          // Düğmeyle aynı grupta durur; offset yalnız çizimi kaydırdığı için dışarıda kalsa düğmenin
+          // altında kalırdı.
+          if (biometricSupport is BiometricSupport.NoneEnrolled) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+              text = stringResource(R.string.no_biometric_enrolled),
+              style = MaterialTheme.typography.bodyLarge,
+              color = androidx.compose.ui.graphics.Color.Black,
+              textAlign = TextAlign.Center
+            )
+          }
+        }
       }
     }
   }

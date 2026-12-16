@@ -582,9 +582,16 @@ fun NoteDetailScreen(
       )
 
       // ── Kategori Seçimi (SABİT) ────────────────────────────────────────────
+      // Notun etiketi varsa yalnız o görünür; satır kısalınca nottan bir satır fazla görülür.
+      // Etikete dokunmak onu kaldırır, o zaman bütün etiketler yeniden görünür ve başkası seçilebilir.
       val maxChipsWhenCollapsed = 7
-      val visibleCategories = if (isCategoriesExpanded) categories else categories.take(maxChipsWhenCollapsed)
-      val showExpandChip = !isCategoriesExpanded && categories.size > maxChipsWhenCollapsed
+      val currentCategory = selectedCategory
+      val visibleCategories = when {
+        currentCategory != null -> categories.filter { it.id == currentCategory.id }.ifEmpty { listOf(currentCategory) }
+        isCategoriesExpanded -> categories
+        else -> categories.take(maxChipsWhenCollapsed)
+      }
+      val showExpandChip = currentCategory == null && !isCategoriesExpanded && categories.size > maxChipsWhenCollapsed
 
       @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
       androidx.compose.foundation.layout.FlowRow(
@@ -651,7 +658,7 @@ fun NoteDetailScreen(
               borderWidth = 1.dp,
             )
           )
-        } else if (isCategoriesExpanded && categories.size > maxChipsWhenCollapsed) {
+        } else if (currentCategory == null && isCategoriesExpanded && categories.size > maxChipsWhenCollapsed) {
           androidx.compose.material3.FilterChip(
             selected = false,
             onClick = { isCategoriesExpanded = false },
@@ -845,8 +852,9 @@ fun NoteDetailScreen(
           containerColor = MaterialTheme.colorScheme.primaryContainer,
           contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
           modifier = Modifier
-            .align(Alignment.TopCenter)
-            .padding(top = 8.dp)
+            // Sağ kenarda: ortadayken not metninin üstünü kapatıyordu
+            .align(Alignment.TopEnd)
+            .padding(top = 8.dp, end = 8.dp)
             .alpha(topAlpha)
         ) {
           Icon(
@@ -865,8 +873,8 @@ fun NoteDetailScreen(
           containerColor = MaterialTheme.colorScheme.primaryContainer,
           contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
           modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = 8.dp)
+            .align(Alignment.BottomEnd)
+            .padding(bottom = 8.dp, end = 8.dp)
             .alpha(bottomAlpha)
         ) {
           Icon(

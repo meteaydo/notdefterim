@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "NotDefterim"
 include(":app")
+include(":baselineprofile")

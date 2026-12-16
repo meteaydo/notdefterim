@@ -26,6 +26,22 @@ Hilt, WorkManager, Google Drive yedeği. Play Store paket adı `io.github.meteay
 - Yayın derlemesi: `sh ./gradlew bundleRelease` — `local.properties` içinde imza bilgileri ve
   `DRIVE_BACKUP_WRAP_PASSWORD` yoksa ya imzasız çıkar ya da bilerek hata verir.
 - `local.properties` depoya girmez (SDK yolu, imza anahtarı, Drive şifresi orada).
+- Ekran görüntüsü testleri başka bir bilgisayarda yeniden kaydedilince değişmeyen ekranların
+  PNG'leri de küçük çizim farklarıyla değişir; yalnız gerçekten değişen ekranın PNG'sini commit'le.
+
+## Ön derleme profili (Baseline Profile)
+- `baselineprofile/` modülü uygulamayı emülatörde gezip sık kullanılan kodu çıkarır; sonuç
+  `app/src/release/generated/baselineProfiles/` altında depoya girer ve yayın derlemesine eklenir.
+- Ekranlarda büyük değişiklikten sonra yeniden üret: `sh ./gradlew :app:generateReleaseBaselineProfile`
+  - Bağlı bir emülatör gerekir (Android 13+). Uygulama girişte cihaz kilidini sorduğu için
+    emülatörde ekran kilidi PIN'i olmalı (`adb shell locksettings set-pin 1111`); başka PIN için
+    `-Pandroid.testInstrumentationRunnerArguments.devicePin=<pin>`.
+  - Bitince uygulama emülatörden kaldırılır (emülatördeki deneme verileri gider).
+  - Gezinti metinleri İngilizce ve Türkçe arar; arayüz metni değişirse `BaselineProfileGenerator.kt`
+    içindeki desenleri de güncelle.
+- Takılma ölçümünü emülatörü `-gpu host` ile başlatarak yap: varsayılan yazılım çizimi
+  (SwiftShader) her şeyi takılıyor gösterir. Test (debug) sürümü de yayın sürümünden belirgin
+  yavaştır; akıcılığı yayın derlemesiyle değerlendir.
 
 ## Değiştirirken dikkat
 - **Metinler iki dilde.** Arayüz metni koda yazılmaz; `res/values/strings.xml` (İngilizce,

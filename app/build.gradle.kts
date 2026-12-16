@@ -8,6 +8,7 @@ plugins {
   alias(libs.plugins.ksp)
   alias(libs.plugins.hilt)
   alias(libs.plugins.roborazzi)
+  alias(libs.plugins.baselineprofile)
 }
 
 // local.properties'tan gizli değerleri oku (dosya depoya girmez)
@@ -167,6 +168,10 @@ dependencies {
   implementation(libs.google.api.services.drive)
   implementation(libs.google.http.client.gson)
 
+  // Ön derleme profilini sistemden bağımsız (kablo ile kurulumda da) yükler
+  implementation(libs.profileinstaller)
+  baselineProfile(project(":baselineprofile"))
+
   // Test
   testImplementation(libs.junit)
   androidTestImplementation(libs.junit.ext)
@@ -179,6 +184,26 @@ dependencies {
   testImplementation(libs.roborazzi)
   testImplementation(libs.roborazzi.compose)
   testImplementation(libs.roborazzi.junit.rule)
+}
+
+// Ön derleme profili (Baseline Profile): ilk açılışlarda kodun derlenmesini beklemeden akıcı çalışsın diye
+// sık kullanılan kod yolları kurulumda önceden derlenir. Profil her derlemede değil, elle üretilir:
+// ./gradlew :app:generateReleaseBaselineProfile (bağlı bir emülatör gerekir, bkz. AGENTS.md).
+// Üretilen dosya src/release/generated/baselineProfiles altında depoya girer.
+baselineProfile {
+  automaticGenerationDuringBuild = false
+}
+
+// Profil üretimi için eklentinin kurduğu derlemeler (nonMinifiedRelease, benchmarkRelease) yayın imzasını
+// devralır; yükleme anahtarı olmayan makinede imzasız kalıp emülatöre kurulamıyorlardı. Yalnız bunlar
+// yerel test anahtarıyla imzalanır; Play'e giden release derlemesine dokunulmaz.
+androidComponents {
+  onVariants { variant ->
+    if (variant.buildType == "nonMinifiedRelease" || variant.buildType == "benchmarkRelease") {
+      (variant as? com.android.build.api.variant.ApplicationVariant)
+        ?.signingConfig?.setConfig(android.signingConfigs.getByName("debug"))
+    }
+  }
 }
 
 // Referans görüntüler git'e eklenir; verifyRoborazziDebug bunlarla karşılaştırır.

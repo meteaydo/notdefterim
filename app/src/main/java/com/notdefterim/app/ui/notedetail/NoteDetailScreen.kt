@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Lock
@@ -1087,46 +1088,100 @@ fun NoteDetailScreen(
  */
 /**
  * Otomatik kaydın durumu: düğme değil, yalnız bilgi (kullanıcı kararı: Kaydet düğmesi yerine).
- * Kaydedilirken gri bir tik belirir, kaydedilince yeşile döner ve biraz sonra kaybolur.
- * Not açılırken görünmez; yalnız bir düzenlemeden sonra çıkar. Yeri hep ayrılıdır, etiketler kaymasın.
+ * Disket simgesi ve yanında "Kaydediliyor… / Kaydedildi" hep durur; kaydederken soluk gri olur.
+ * Her kayıt bitince disketin üzerinde yeşil bir tik belirip kaybolur.
+ * Yeri hep ayrılıdır (en uzun yazı kadar), yazı değişince etiketler kaymasın.
  */
 @Composable
 private fun SaveStatusIndicator(status: SaveStatus) {
-  var visible by remember { mutableStateOf(false) }
+  val saving = status == SaveStatus.SAVING
+  val shown = status != SaveStatus.HIDDEN
+
+  // Yeşil tik yalnız bir kaydetmenin ardından çıkar; not açılırken çıkmaz
+  var wasSaving by remember { mutableStateOf(false) }
+  var showTick by remember { mutableStateOf(false) }
   LaunchedEffect(status) {
     when (status) {
-      SaveStatus.SAVING -> visible = true
-      SaveStatus.SAVED -> if (visible) {
+      SaveStatus.SAVING -> { wasSaving = true; showTick = false }
+      SaveStatus.SAVED -> if (wasSaving) {
+        wasSaving = false
+        showTick = true
         kotlinx.coroutines.delay(1_200)
-        visible = false
+        showTick = false
       }
-      SaveStatus.HIDDEN -> visible = false
+      SaveStatus.HIDDEN -> { wasSaving = false; showTick = false }
     }
   }
+
+  val baseColor = MaterialTheme.colorScheme.onSurfaceVariant
+  val color by animateColorAsState(
+    if (saving) baseColor.copy(alpha = 0.45f) else baseColor, tween(250), label = "saveColor"
+  )
+  val tickAlpha by animateFloatAsState(if (showTick) 1f else 0f, tween(if (showTick) 200 else 600), label = "tickAlpha")
+  val tickScale by animateFloatAsState(if (showTick) 1f else 0.6f, tween(if (showTick) 200 else 600), label = "tickScale")
   val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-  val savedGreen = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-  val target = if (status == SaveStatus.SAVED) savedGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-  val color by animateColorAsState(target, tween(250), label = "saveColor")
-  val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 200 else 600), label = "saveAlpha")
-  val description = stringResource(if (status == SaveStatus.SAVING) R.string.save_status_saving else R.string.save_status_saved)
-  Box(
-    contentAlignment = Alignment.Center,
+  val tickGreen = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+
+  val savingText = stringResource(R.string.save_status_saving)
+  val savedText = stringResource(R.string.save_status_saved)
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
     modifier = Modifier
-      .size(28.dp)
-      .graphicsLayer { this.alpha = alpha }
+      .height(28.dp)
+      .alpha(if (shown) 1f else 0f)
       .clearAndSetSemantics {
-        if (visible) {
-          contentDescription = description
+        if (shown) {
+          contentDescription = if (saving) savingText else savedText
           liveRegion = LiveRegionMode.Polite
         }
       }
   ) {
-    Icon(
-      imageVector = Icons.Rounded.CheckCircle,
-      contentDescription = null,
-      tint = color,
-      modifier = Modifier.size(22.dp)
-    )
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(24.dp)) {
+      Icon(
+        imageVector = Icons.Rounded.Save,
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier.size(20.dp)
+      )
+      // Disketin üzerinde, sağ alt köşede beliren yeşil tik
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+          .align(Alignment.BottomEnd)
+          .size(14.dp)
+          .graphicsLayer {
+            alpha = tickAlpha
+            scaleX = tickScale
+            scaleY = tickScale
+          }
+          .background(MaterialTheme.colorScheme.surface, CircleShape)
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.CheckCircle,
+          contentDescription = null,
+          tint = tickGreen,
+          modifier = Modifier.size(12.dp)
+        )
+      }
+    }
+    Spacer(Modifier.width(4.dp))
+    // İki yazı üst üste durur, kutu uzun olanın genişliğini alır
+    Box {
+      Text(
+        text = savingText,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.alpha(if (saving) 1f else 0f)
+      )
+      Text(
+        text = savedText,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.alpha(if (saving) 0f else 1f)
+      )
+    }
   }
 }
 

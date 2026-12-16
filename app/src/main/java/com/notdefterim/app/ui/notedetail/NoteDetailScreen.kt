@@ -28,6 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -45,6 +49,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Lock
@@ -131,6 +137,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusDirection
@@ -187,6 +194,7 @@ fun NoteDetailScreen(
   val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
   var isContentVisible by remember(isLocked) { mutableStateOf(!isLocked) }
   val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
+  val saveStatus by viewModel.saveStatus.collectAsStateWithLifecycle()
   
   val categories by viewModel.categories.collectAsStateWithLifecycle()
   val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -407,7 +415,7 @@ fun NoteDetailScreen(
     snackbarHost = { SnackbarHost(snackbarHostState) },
     topBar = {
       TopAppBar(
-        title = {},
+        title = { SaveStatusIndicator(saveStatus) },
         navigationIcon = {
           androidx.compose.material3.FilledIconButton(
             onClick = { viewModel.saveNote() },
@@ -1071,6 +1079,53 @@ fun NoteDetailScreen(
  * Not ekranının üst çubuğundaki düğme: simgenin altında kısa bir ad yazar.
  * [checked] doluysa simgenin arkası vurgulanır (hatırlatıcı var, not kilitli, liste modu açık).
  */
+/**
+ * Otomatik kaydın durumu: düğme değil, yalnız bilgi (kullanıcı kararı: Kaydet düğmesi yerine).
+ * Yazarken yalnız soluk bir bulut görünür (yazı yanıp sönmesin); yazmayı bırakınca "Kaydedildi" çıkar.
+ */
+@Composable
+private fun SaveStatusIndicator(status: SaveStatus) {
+  if (status == SaveStatus.HIDDEN) return
+  val saving = status == SaveStatus.SAVING
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  val description = stringResource(if (saving) R.string.save_status_saving else R.string.save_status_saved)
+  // Başlık alanı geri düğmesinin yanında biraz içeriden başlar; o boşluk da kullanılsın,
+  // dar ekranda yazı kesilmek yerine küçülsün
+  val reclaim = 8.dp
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    modifier = Modifier
+      .layout { measurable, constraints ->
+        val extra = reclaim.roundToPx()
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + extra))
+        layout((placeable.width - extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra, 0) }
+      }
+      .clearAndSetSemantics {
+        contentDescription = description
+        liveRegion = LiveRegionMode.Polite
+      }
+  ) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(width = 40.dp, height = 28.dp)) {
+      Icon(
+        imageVector = if (saving) Icons.Rounded.CloudUpload else Icons.Rounded.CloudDone,
+        contentDescription = null,
+        tint = color.copy(alpha = if (saving) 0.5f else 1f),
+        modifier = Modifier.size(22.dp)
+      )
+    }
+    Text(
+      text = stringResource(R.string.save_status_saved),
+      style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+      color = color,
+      maxLines = 1,
+      softWrap = false,
+      autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
+      // Kaydedilirken yazı gizlenir ama yeri korunur, çubuk zıplamasın
+      modifier = Modifier.alpha(if (saving) 0f else 1f)
+    )
+  }
+}
+
 @Composable
 private fun TopBarAction(
   icon: ImageVector,

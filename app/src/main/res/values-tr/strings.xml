@@ -329,6 +329,8 @@
     <string name="action_lock">Kilit</string>
     <string name="action_checklist">Liste</string>
     <string name="action_floating">Pencere</string>
+    <string name="save_status_saving">Kaydediliyor…</string>
+    <string name="save_status_saved">Kaydedildi</string>
     <string name="scroll_to_top">Sayfa başına git</string>
     <string name="scroll_to_bottom">Sayfa sonuna git</string>
 </resources>

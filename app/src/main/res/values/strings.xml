@@ -327,6 +327,8 @@
     <string name="action_lock">Lock</string>
     <string name="action_checklist">List</string>
     <string name="action_floating">Float</string>
+    <string name="save_status_saving">Saving…</string>
+    <string name="save_status_saved">Saved</string>
     <string name="scroll_to_top">Scroll to top</string>
     <string name="scroll_to_bottom">Scroll to bottom</string>
 </resources>

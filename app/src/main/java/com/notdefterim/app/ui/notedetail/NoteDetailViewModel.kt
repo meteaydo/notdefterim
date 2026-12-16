@@ -27,6 +27,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -101,6 +107,10 @@ class NoteDetailViewModel @Inject constructor(
   private val _isSearchActive = MutableStateFlow(false)
   val isSearchActive: StateFlow<Boolean> = _isSearchActive.asStateFlow()
 
+  // Üst çubuktaki kayıt göstergesi; yazmayı bırakınca not kendiliğinden kaydedilir (kullanıcı kararı)
+  private val _saveStatus = MutableStateFlow(SaveStatus.HIDDEN)
+  val saveStatus: StateFlow<SaveStatus> = _saveStatus.asStateFlow()
+
   // Tek seferlik olaylar (navigasyon geri dönüşü, hata mesajı)
   private val _events = MutableSharedFlow<NoteDetailEvent>()
   val events = _events.asSharedFlow()
@@ -129,6 +139,7 @@ class NoteDetailViewModel @Inject constructor(
         }
       }
     }
+    if (noteId == 0L) startAutoSave()
   }
 
   private fun loadNote() {
@@ -165,7 +176,34 @@ class NoteDetailViewModel @Inject constructor(
         val updatedNote = note.copy(viewCount = note.viewCount + 1, lastUsedAt = java.time.LocalDateTime.now())
         currentNote = updatedNote
         updateNoteUseCase(updatedNote, touch = false)
+        _saveStatus.value = SaveStatus.SAVED
+        startAutoSave()
       }
+    }
+  }
+
+  /** Kaydedilen bütün alanlar; biri değişince otomatik kayıt sayacı yeniden başlar. */
+  private data class Draft(val values: List<Any?>)
+
+  @OptIn(FlowPreview::class)
+  private fun startAutoSave() {
+    val fields = listOf(
+      _title, _content, _checklistItems, _isChecklist, _selectedColor, _selectedCategory,
+      _isPinned, _isLocked, _reminderAt, _repeatInterval, _repeatDays
+    )
+    viewModelScope.launch {
+      combine(fields) { Draft(it.toList()) }
+        .distinctUntilChanged()
+        .drop(1) // açılıştaki hali kayıt sayılmaz
+        .onEach { _saveStatus.value = SaveStatus.SAVING }
+        .debounce(AUTO_SAVE_DELAY_MS)
+        .collect {
+          _saveStatus.value = when (persistNote(deleteIfEmpty = false)) {
+            SaveResult.SAVED -> { savedInBackground = true; SaveStatus.SAVED }
+            SaveResult.UNCHANGED -> if (currentNote != null) SaveStatus.SAVED else SaveStatus.HIDDEN
+            SaveResult.EMPTY -> SaveStatus.HIDDEN
+          }
+        }
     }
   }
 
@@ -401,7 +439,14 @@ class NoteDetailViewModel @Inject constructor(
   }
 
   private enum class SaveResult { SAVED, UNCHANGED, EMPTY }
+
+  private companion object {
+    const val AUTO_SAVE_DELAY_MS = 1_000L
+  }
 }
+
+/** Üst çubuktaki kayıt göstergesinin durumu */
+enum class SaveStatus { HIDDEN, SAVING, SAVED }
 
 sealed class NoteDetailEvent {
   data class NavigateBack(val showSavedMessage: Boolean = false) : NoteDetailEvent()

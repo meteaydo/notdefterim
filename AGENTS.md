@@ -18,11 +18,12 @@ Hilt, WorkManager, Google Drive yedeği. Play Store paket adı `io.github.meteay
 - `play-store/` mağaza metni (`listing.md`), simge, tanıtım görseli, ekran görüntüleri.
 
 ## Derleme ve test
-- Birim testleri: `./gradlew testDebugUnitTest`
-- Ekran görüntüsü doğrulama: `./gradlew verifyRoborazziDebug`
-  (arayüz bilerek değiştiyse `./gradlew recordRoborazziDebug` ile yeniden kaydet ve
+- `gradlew` depoda çalıştırılabilir işaretli değil; komutlar `sh ./gradlew …` ile çalışır.
+- Birim testleri: `sh ./gradlew testDebugUnitTest`
+- Ekran görüntüsü doğrulama: `sh ./gradlew verifyRoborazziDebug`
+  (arayüz bilerek değiştiyse `sh ./gradlew recordRoborazziDebug` ile yeniden kaydet ve
   yeni PNG'leri de commit'e ekle)
-- Yayın derlemesi: `./gradlew bundleRelease` — `local.properties` içinde imza bilgileri ve
+- Yayın derlemesi: `sh ./gradlew bundleRelease` — `local.properties` içinde imza bilgileri ve
   `DRIVE_BACKUP_WRAP_PASSWORD` yoksa ya imzasız çıkar ya da bilerek hata verir.
 - `local.properties` depoya girmez (SDK yolu, imza anahtarı, Drive şifresi orada).
 

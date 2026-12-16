@@ -46,13 +46,30 @@ class PasswordListViewModel @Inject constructor(
 
   val sortOrder: StateFlow<PasswordSortOrder> = appPreferences.passwordSortOrder
 
+  // Kullanım sayısı parola kopyalanınca/gösterilince hemen artar, ama "En sık kullanılan" sırası
+  // liste açıkken o anki sayılarla sabit kalır; yoksa parola kullanılırken yer değiştiriyordu.
+  // Yeni sayılar sayfaya bir sonraki girişte (refreshUsageOrder) yansır.
+  private val usageOrderGeneration = MutableStateFlow(0)
+  private var frozenUsage: Map<Long, Int> = emptyMap()
+  private var frozenGeneration = -1
+
+  fun refreshUsageOrder() {
+    usageOrderGeneration.value++
+  }
+
   val passwords = combine(
-    repository.getAllPasswords(),
+    combine(repository.getAllPasswords(), usageOrderGeneration) { list, generation -> list to generation },
     _searchQuery,
     _selectedCategoryId,
     appPreferences.passwordSortOrder
-  ) { list, query, categoryId, sortOrder ->
-    var filteredList = list.sortedWith(sortOrder.comparator())
+  ) { (list, generation), query, categoryId, sortOrder ->
+    if (generation != frozenGeneration) {
+      frozenUsage = list.associate { it.id to it.usageCount }
+      frozenGeneration = generation
+    }
+    var filteredList = list.sortedWith(
+      sortOrder.comparator(usageOf = { frozenUsage[it.id] ?: it.usageCount })
+    )
     
     // Filtreleme: Kategori
     if (categoryId != null) {

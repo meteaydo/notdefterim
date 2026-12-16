@@ -137,6 +137,9 @@ fun PasswordListScreen(
   val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
   var isCategoriesExpanded by remember { mutableStateOf(false) }
 
+  // Sayfaya her girişte "En sık kullanılan" sırası güncel kullanım sayılarıyla yeniden kurulur
+  LaunchedEffect(Unit) { viewModel.refreshUsageOrder() }
+
   // Sıralama değişince liste o an en üstteki parolayı yerinde tutmasın; yeni sıralama gelince başa dönülür
   val listState = rememberLazyListState()
   var listSortOrder by remember { mutableStateOf(sortOrder) }

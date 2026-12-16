@@ -88,6 +88,30 @@ class SortOrderTest {
   }
 
   @Test
+  fun parolalar_enCokKullanilan_sabitSayilarlaSiralanir() {
+    // Banka az önce kullanıldı (gerçek sayı 9), ama liste açılırken sayısı 2 idi: yer değiştirmez
+    val bank = Password(id = 1, platformName = "Banka", username = "", passwordValue = "", usageCount = 9)
+    val mail = Password(id = 2, platformName = "e-Devlet", username = "", passwordValue = "", usageCount = 7)
+    val frozen = mapOf(1L to 2, 2L to 7)
+    val sorted = listOf(bank, mail).sortedWith(
+      PasswordSortOrder.MOST_USED.comparator(usageOf = { frozen[it.id] ?: it.usageCount })
+    )
+    assertEquals(listOf("e-Devlet", "Banka"), sorted.map { it.platformName })
+  }
+
+  @Test
+  fun parolalar_enCokKullanilan_esitlikteGirisSirasinaBakilmaz() {
+    // Aynı anda oluşturulmuş, sabit sayıları eşit iki parola: hangi sırayla gelirse gelsin aynı sıra
+    val time = 1_767_268_800_000L
+    val a = Password(id = 1, platformName = "A", username = "", passwordValue = "", usageCount = 5, createdAt = time)
+    val b = Password(id = 2, platformName = "B", username = "", passwordValue = "", usageCount = 2, createdAt = time)
+    val frozen = mapOf(1L to 2, 2L to 2)
+    val comparator = PasswordSortOrder.MOST_USED.comparator(usageOf = { frozen[it.id] ?: it.usageCount })
+    assertEquals(listOf("B", "A"), listOf(a, b).sortedWith(comparator).map { it.platformName })
+    assertEquals(listOf("B", "A"), listOf(b, a).sortedWith(comparator).map { it.platformName })
+  }
+
+  @Test
   fun bilinmeyenKayitVarsayilanaDoner() {
     assertEquals(NoteSortOrder.LAST_USED, NoteSortOrder.fromName(null))
     assertEquals(PasswordSortOrder.MOST_USED, PasswordSortOrder.fromName("YOK"))

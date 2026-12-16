@@ -40,10 +40,18 @@ enum class PasswordSortOrder(val titleResId: Int) {
   MOST_USED(R.string.sort_most_used),
   NAME(R.string.sort_name_az);
 
-  fun comparator(collator: Collator = Collator.getInstance()): Comparator<Password> = when (this) {
+  /** [usageOf]: "En sık kullanılan" sırasında kullanılacak sayı (liste açıkken sabit tutulabilsin diye) */
+  fun comparator(
+    collator: Collator = Collator.getInstance(),
+    usageOf: (Password) -> Int = { it.usageCount }
+  ): Comparator<Password> = when (this) {
     RECENTLY_CHANGED -> compareByDescending { it.updatedAt ?: it.createdAt }
     LAST_CHANGED -> compareBy { it.updatedAt ?: it.createdAt }
-    MOST_USED -> compareByDescending<Password> { it.usageCount }.thenByDescending { it.createdAt }
+    // Son eşitlik kayıt numarasıyla bozulur; yoksa veritabanının (kullanım sayısına göre) sırası
+    // devreye girip sabit tutulan sırayı bozuyordu
+    MOST_USED -> compareByDescending<Password> { usageOf(it) }
+      .thenByDescending { it.createdAt }
+      .thenByDescending { it.id }
     NAME -> compareBy(collator) { it.platformName.trim() }
   }
 

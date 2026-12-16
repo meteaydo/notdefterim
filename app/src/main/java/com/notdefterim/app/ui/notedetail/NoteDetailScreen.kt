@@ -106,7 +106,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
@@ -124,6 +126,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
@@ -180,6 +183,7 @@ fun NoteDetailScreen(
   val repeatDays by viewModel.repeatDays.collectAsStateWithLifecycle()
   val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
   var isContentVisible by remember(isLocked) { mutableStateOf(!isLocked) }
+  val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
   
   val categories by viewModel.categories.collectAsStateWithLifecycle()
   val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -195,7 +199,34 @@ fun NoteDetailScreen(
   val scrollState = rememberScrollState()
   var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
   var viewportHeight by remember { mutableStateOf(0) }
+  var viewportTopInRoot by remember { mutableStateOf(0f) }
   var contentOffsetY by remember { mutableStateOf(0f) }
+
+  // Sayfa sonu (aşağı ok ve uzun not açılışı) ekranın görünen kısmının ortasına gelir. Not alanı
+  // araç çubuğunun altından başladığı için alanın kendi ortası ekranın aşağısında kalıyordu.
+  // endAnchorPx: o noktanın not alanının üstünden uzaklığı.
+  val minBottomSpacePx = with(LocalDensity.current) { BottomScrollSpace.toPx() }
+  fun endAnchorPx(): Float =
+    if (viewportHeight > viewportTopInRoot) (viewportHeight - viewportTopInRoot) / 2f
+    else viewportHeight / 2f
+  // Sayfa sonunun altındaki boşluk, sonun o noktaya kadar kaydırılabilmesine yetecek kadar
+  fun bottomSpacePx(): Float = maxOf(minBottomSpacePx, viewportHeight - endAnchorPx())
+  suspend fun scrollEndToMiddle(animate: Boolean) {
+    val target = (scrollState.maxValue + viewportHeight - bottomSpacePx() - endAnchorPx())
+      .toInt().coerceIn(0, scrollState.maxValue)
+    if (animate) scrollState.animateScrollTo(target) else scrollState.scrollTo(target)
+  }
+
+  // Uzun bir not açılınca sayfa sonu görünsün (kilitli notta PIN girildikten sonra). Bir kez yapılır.
+  var initialScrollDone by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(isLoaded, isContentVisible) {
+    if (!isLoaded || !isContentVisible || initialScrollDone) return@LaunchedEffect
+    initialScrollDone = true
+    // Yüklenen içerik çizilip sayfanın boyu belli olsun
+    withFrameNanos { }
+    withFrameNanos { }
+    if (scrollState.maxValue - scrollState.value > bottomSpacePx()) scrollEndToMiddle(animate = false)
+  }
 
   var contentTextFieldValue by remember { mutableStateOf(TextFieldValue(content)) }
   var isContentFocused by remember { mutableStateOf(false) }
@@ -691,6 +722,7 @@ fun NoteDetailScreen(
             .fillMaxSize()
             .onGloballyPositioned { coordinates ->
               viewportHeight = coordinates.size.height
+              viewportTopInRoot = coordinates.positionInRoot().y
             }
             .verticalScroll(scrollState)
         ) {
@@ -782,14 +814,13 @@ fun NoteDetailScreen(
 
         // Kullanıcının sayfanın en altına rahatça kaydırabilmesi ve 
         // son satırı klavyenin üstünde rahatça görebilmesi için boşluk
-        Spacer(modifier = Modifier.height(BottomScrollSpace))
+        Spacer(modifier = Modifier.height(with(LocalDensity.current) { bottomSpacePx().toDp() }))
       } // Column bitişi
 
       // Üst ve alt oklar: içerik o yönde devam ediyorsa görünür, basınca sayfa başına/sonuna gider.
-      // En alttaki boşluk (BottomScrollSpace) "aşağıda içerik var" sayılmaz.
-      val bottomSpacePx = with(LocalDensity.current) { BottomScrollSpace.toPx() }
-      val hasMoreBelow by remember(bottomSpacePx) {
-        derivedStateOf { scrollState.maxValue - scrollState.value > bottomSpacePx }
+      // En alttaki boşluk "aşağıda içerik var" sayılmaz.
+      val hasMoreBelow by remember {
+        derivedStateOf { scrollState.maxValue - scrollState.value > bottomSpacePx() }
       }
 
       // Üst İkon
@@ -812,16 +843,11 @@ fun NoteDetailScreen(
         }
       }
 
-      // Alt İkon: son satırı görünür alanın ortasına getirir (kenarda kalınca gözden kaçıyordu)
+      // Alt İkon: sayfa sonunu ekranın görünen kısmının ortasına getirir (kenarda kalınca gözden kaçıyordu)
       val bottomAlpha by animateFloatAsState(if (hasMoreBelow) 1f else 0f, label = "bottomAlpha")
       if (bottomAlpha > 0f) {
         SmallFloatingActionButton(
-          onClick = {
-            coroutineScope.launch {
-              val target = scrollState.maxValue - bottomSpacePx + viewportHeight / 2f
-              scrollState.animateScrollTo(target.toInt().coerceIn(0, scrollState.maxValue))
-            }
-          },
+          onClick = { coroutineScope.launch { scrollEndToMiddle(animate = true) } },
           shape = CircleShape,
           containerColor = MaterialTheme.colorScheme.primaryContainer,
           contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

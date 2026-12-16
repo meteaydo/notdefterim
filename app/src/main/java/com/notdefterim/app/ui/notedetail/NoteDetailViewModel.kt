@@ -79,6 +79,10 @@ class NoteDetailViewModel @Inject constructor(
   private val _isChecklist = MutableStateFlow(false)
   val isChecklist: StateFlow<Boolean> = _isChecklist.asStateFlow()
 
+  /** Var olan not veritabanından okunup alanlara yazıldı mı (yeni notta hep false) */
+  private val _isLoaded = MutableStateFlow(false)
+  val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
   private val _checklistItems = MutableStateFlow<List<ChecklistItem>>(emptyList())
   val checklistItems: StateFlow<List<ChecklistItem>> = _checklistItems.asStateFlow()
 
@@ -154,7 +158,8 @@ class NoteDetailViewModel @Inject constructor(
         } else {
             _content.value = note.content
         }
-        
+        _isLoaded.value = true
+
         // Görüntülenme sayısını ve son kullanılma zamanını arka planda kaydet;
         // açmak düzenleme sayılmaz, updatedAt değişmez
         val updatedNote = note.copy(viewCount = note.viewCount + 1, lastUsedAt = java.time.LocalDateTime.now())

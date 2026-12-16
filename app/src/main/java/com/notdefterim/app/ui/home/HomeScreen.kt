@@ -134,6 +134,9 @@ fun HomeScreen(
         HorizontalPager(
             state = pagerState,
             reverseLayout = true,
+            // Yandaki sayfalar hazır tutulur; yoksa her geçişte öteki sekme sıfırdan kuruluyor ve
+            // geçişin başında takılıyordu
+            beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize()
         ) { page ->
             when (page % 2) {
@@ -144,6 +147,7 @@ fun HomeScreen(
                 )
                 1 -> PasswordListScreen(
                     hideTopBar = true,
+                    isActive = pagerState.settledPage == page,
                     initialShowAddDialog = (initialShortcutAction == "com.notdefterim.app.ACTION_ADD_PASSWORD")
                 )
             }

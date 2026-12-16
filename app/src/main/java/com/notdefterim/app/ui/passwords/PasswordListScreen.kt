@@ -122,6 +122,8 @@ fun PasswordListScreen(
   modifier: Modifier = Modifier,
   onNavigateBack: (() -> Unit)? = null,
   hideTopBar: Boolean = false,
+  /** Sayfa şu an ekranda mı (ana sayfada yandaki sekme olarak hazır tutulurken false) */
+  isActive: Boolean = true,
   initialShowAddDialog: Boolean = false,
   viewModel: PasswordListViewModel = hiltViewModel(),
   authViewModel: AuthViewModel = hiltViewModel()
@@ -137,8 +139,9 @@ fun PasswordListScreen(
   val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
   var isCategoriesExpanded by remember { mutableStateOf(false) }
 
-  // Sayfaya her girişte "En sık kullanılan" sırası güncel kullanım sayılarıyla yeniden kurulur
-  LaunchedEffect(Unit) { viewModel.refreshUsageOrder() }
+  // "En sık kullanılan" sırası sayfa ekrandan çıkınca güncel kullanım sayılarıyla yeniden kurulur;
+  // böylece sayfaya bir sonraki girişte yeni sıra hazır olur, kullanıcının gözü önünde değişmez
+  LaunchedEffect(isActive) { if (!isActive) viewModel.refreshUsageOrder() }
 
   // Sıralama değişince liste o an en üstteki parolayı yerinde tutmasın; yeni sıralama gelince başa dönülür
   val listState = rememberLazyListState()

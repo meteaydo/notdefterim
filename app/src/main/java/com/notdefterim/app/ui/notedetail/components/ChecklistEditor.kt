@@ -160,17 +160,22 @@ private fun ChecklistItemRow(
         onItemChange(item.copy(hasCheckbox = false, isChecked = false))
     }
 
-    val imeBottom = WindowInsets.ime.getBottom(density)
+    // Klavye yüksekliği snapshotFlow içinde okunur: açılırken her karede değiştiği için bileşimde
+    // okununca bütün maddeler her karede yeniden oluşturuluyor, klavye takılıyordu
+    val imeInsets = WindowInsets.ime
     // Odaklı maddenin altında klavyeye kadar en az 2 satır boşluk kalsın
     var rowHeight by remember { mutableStateOf(0) }
     val twoLinesPx = with(density) { 2 * MaterialTheme.typography.bodyLarge.lineHeight.toPx() }
-    LaunchedEffect(isFocused, imeBottom) {
-        if (isFocused && imeBottom > 0) {
-            try {
-                bringIntoViewRequester.bringIntoView(
-                    androidx.compose.ui.geometry.Rect(0f, 0f, 1f, rowHeight + twoLinesPx)
-                )
-            } catch (e: Exception) { }
+    LaunchedEffect(isFocused) {
+        if (!isFocused) return@LaunchedEffect
+        snapshotFlow { imeInsets.getBottom(density) }.collect { imeBottom ->
+            if (imeBottom > 0) {
+                try {
+                    bringIntoViewRequester.bringIntoView(
+                        androidx.compose.ui.geometry.Rect(0f, 0f, 1f, rowHeight + twoLinesPx)
+                    )
+                } catch (e: Exception) { }
+            }
         }
     }
 

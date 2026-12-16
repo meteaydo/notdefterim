@@ -109,6 +109,8 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
@@ -124,6 +126,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
@@ -241,23 +244,28 @@ fun NoteDetailScreen(
   // İmleci görünür alanda tut. BasicTextField bunu yalnızca odaklandığı anda yapıyor: o anda klavye
   // henüz açılmamış ve imleç henüz dokunulan yere taşınmamış oluyor. Klavye açılıp görünür alan
   // daraldığında (viewportHeight) ya da imleç yer değiştirdiğinde burada yeniden kaydırılır.
-  LaunchedEffect(isContentFocused, contentTextFieldValue.selection, viewportHeight, textLayoutResult) {
-    if (!isContentFocused || viewportHeight == 0) return@LaunchedEffect
-    val layout = textLayoutResult ?: return@LaunchedEffect
-    val cursorOffset = contentTextFieldValue.selection.end.coerceIn(0, layout.layoutInput.text.length)
-    val cursorRect = layout.getCursorRect(cursorOffset)
-    val cursorTop = contentOffsetY + cursorRect.top
-    val cursorBottom = contentOffsetY + cursorRect.bottom
-    val visibleTop = scrollState.value
-    val visibleBottom = scrollState.value + viewportHeight
-    // Yazılan satırla klavye arasında en az 2 satır boşluk kalsın
-    val bottomMargin = 2 * (cursorRect.bottom - cursorRect.top)
-    val target = when {
-      cursorBottom + bottomMargin > visibleBottom -> cursorBottom + bottomMargin - viewportHeight
-      cursorTop - cursorMarginPx < visibleTop -> cursorTop - cursorMarginPx
-      else -> return@LaunchedEffect
-    }
-    scrollState.scrollTo(target.toInt().coerceAtLeast(0))
+  // Değerler snapshotFlow içinde okunur: klavye açılırken görünür alan her karede değiştiği için
+  // bunlar efektin anahtarı olunca bütün ekran her karede yeniden oluşturuluyor, klavye takılıyordu.
+  LaunchedEffect(isContentFocused) {
+    if (!isContentFocused) return@LaunchedEffect
+    snapshotFlow { Triple(contentTextFieldValue.selection, viewportHeight, textLayoutResult) }
+      .collect { (selection, height, layout) ->
+        if (height == 0 || layout == null) return@collect
+        val cursorOffset = selection.end.coerceIn(0, layout.layoutInput.text.length)
+        val cursorRect = layout.getCursorRect(cursorOffset)
+        val cursorTop = contentOffsetY + cursorRect.top
+        val cursorBottom = contentOffsetY + cursorRect.bottom
+        val visibleTop = scrollState.value
+        val visibleBottom = scrollState.value + height
+        // Yazılan satırla klavye arasında en az 2 satır boşluk kalsın
+        val bottomMargin = 2 * (cursorRect.bottom - cursorRect.top)
+        val target = when {
+          cursorBottom + bottomMargin > visibleBottom -> cursorBottom + bottomMargin - height
+          cursorTop - cursorMarginPx < visibleTop -> cursorTop - cursorMarginPx
+          else -> return@collect
+        }
+        scrollState.scrollTo(target.toInt().coerceAtLeast(0))
+      }
   }
 
   // Arama sorgusu değiştiğinde ilk eşleşmeye scroll yap
@@ -814,7 +822,12 @@ fun NoteDetailScreen(
 
         // Kullanıcının sayfanın en altına rahatça kaydırabilmesi ve 
         // son satırı klavyenin üstünde rahatça görebilmesi için boşluk
-        Spacer(modifier = Modifier.height(with(LocalDensity.current) { bottomSpacePx().toDp() }))
+        // Yüksekliği yerleşim aşamasında okunur; klavye açılırken ekran yeniden oluşturulmasın
+        Spacer(
+          modifier = Modifier.layout { _, constraints ->
+            layout(constraints.minWidth, bottomSpacePx().roundToInt()) {}
+          }
+        )
       } // Column bitişi
 
       // Üst ve alt oklar: içerik o yönde devam ediyorsa görünür, basınca sayfa başına/sonuna gider.

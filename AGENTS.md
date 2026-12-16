@@ -72,8 +72,9 @@ Kodda "kullanıcı kararı" yorumu olan yerler bilinçlidir. Şu an bilinenler:
 - Parola satırında kaydırma hareketi yok; kaydırma yalnız sayfa geçişi için.
 - Parola değiştirme hatırlatması tamamen kaldırıldı; geri getirme.
 - Notlarda varsayılan sıralama "Son kullanılan".
-- Not ekranında Kaydet düğmesi yok: yazmayı bırakınca 1 sn sonra kendiliğinden kaydedilir,
-  üst çubukta "Kaydedildi" göstergesi durur.
+- Not ekranında Kaydet düğmesi yok: yazmayı bırakınca 1 sn sonra kendiliğinden kaydedilir.
+  Etiket satırının sağında tik göstergesi: kaydederken gri, kaydedilince yeşil, sonra kaybolur
+  (bulut simgesi bilerek kullanılmadı, buluta kaydediyormuş gibi yanıltıyor).
 
 ## Commit
 - Mesajlar Türkçe, tek satır, kullanıcının göreceği sonucu anlatır

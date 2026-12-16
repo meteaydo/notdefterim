@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,8 +49,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Lock
@@ -137,7 +136,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusDirection
@@ -415,7 +414,7 @@ fun NoteDetailScreen(
     snackbarHost = { SnackbarHost(snackbarHostState) },
     topBar = {
       TopAppBar(
-        title = { SaveStatusIndicator(saveStatus) },
+        title = {},
         navigationIcon = {
           androidx.compose.material3.FilledIconButton(
             onClick = { viewModel.saveNote() },
@@ -601,11 +600,15 @@ fun NoteDetailScreen(
       }
       val showExpandChip = currentCategory == null && !isCategoriesExpanded && categories.size > maxChipsWhenCollapsed
 
-      @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-      androidx.compose.foundation.layout.FlowRow(
+      // Satırın sağ kenarında otomatik kayıt göstergesi durur (kullanıcı kararı)
+      Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 8.dp),
+          .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+      ) {
+      @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+      androidx.compose.foundation.layout.FlowRow(
+        modifier = Modifier.weight(1f),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
       ) {
@@ -683,6 +686,9 @@ fun NoteDetailScreen(
             )
           )
         }
+      }
+      Spacer(Modifier.width(8.dp))
+      SaveStatusIndicator(saveStatus)
       }
 
 
@@ -1081,47 +1087,45 @@ fun NoteDetailScreen(
  */
 /**
  * Otomatik kaydın durumu: düğme değil, yalnız bilgi (kullanıcı kararı: Kaydet düğmesi yerine).
- * Yazarken yalnız soluk bir bulut görünür (yazı yanıp sönmesin); yazmayı bırakınca "Kaydedildi" çıkar.
+ * Kaydedilirken gri bir tik belirir, kaydedilince yeşile döner ve biraz sonra kaybolur.
+ * Not açılırken görünmez; yalnız bir düzenlemeden sonra çıkar. Yeri hep ayrılıdır, etiketler kaymasın.
  */
 @Composable
 private fun SaveStatusIndicator(status: SaveStatus) {
-  if (status == SaveStatus.HIDDEN) return
-  val saving = status == SaveStatus.SAVING
-  val color = MaterialTheme.colorScheme.onSurfaceVariant
-  val description = stringResource(if (saving) R.string.save_status_saving else R.string.save_status_saved)
-  // Başlık alanı geri düğmesinin yanında biraz içeriden başlar; o boşluk da kullanılsın,
-  // dar ekranda yazı kesilmek yerine küçülsün
-  val reclaim = 8.dp
-  Column(
-    horizontalAlignment = Alignment.CenterHorizontally,
-    modifier = Modifier
-      .layout { measurable, constraints ->
-        val extra = reclaim.roundToPx()
-        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + extra))
-        layout((placeable.width - extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra, 0) }
+  var visible by remember { mutableStateOf(false) }
+  LaunchedEffect(status) {
+    when (status) {
+      SaveStatus.SAVING -> visible = true
+      SaveStatus.SAVED -> if (visible) {
+        kotlinx.coroutines.delay(1_200)
+        visible = false
       }
+      SaveStatus.HIDDEN -> visible = false
+    }
+  }
+  val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+  val savedGreen = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+  val target = if (status == SaveStatus.SAVED) savedGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+  val color by animateColorAsState(target, tween(250), label = "saveColor")
+  val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 200 else 600), label = "saveAlpha")
+  val description = stringResource(if (status == SaveStatus.SAVING) R.string.save_status_saving else R.string.save_status_saved)
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier = Modifier
+      .size(28.dp)
+      .graphicsLayer { this.alpha = alpha }
       .clearAndSetSemantics {
-        contentDescription = description
-        liveRegion = LiveRegionMode.Polite
+        if (visible) {
+          contentDescription = description
+          liveRegion = LiveRegionMode.Polite
+        }
       }
   ) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(width = 40.dp, height = 28.dp)) {
-      Icon(
-        imageVector = if (saving) Icons.Rounded.CloudUpload else Icons.Rounded.CloudDone,
-        contentDescription = null,
-        tint = color.copy(alpha = if (saving) 0.5f else 1f),
-        modifier = Modifier.size(22.dp)
-      )
-    }
-    Text(
-      text = stringResource(R.string.save_status_saved),
-      style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-      color = color,
-      maxLines = 1,
-      softWrap = false,
-      autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
-      // Kaydedilirken yazı gizlenir ama yeri korunur, çubuk zıplamasın
-      modifier = Modifier.alpha(if (saving) 0f else 1f)
+    Icon(
+      imageVector = Icons.Rounded.CheckCircle,
+      contentDescription = null,
+      tint = color,
+      modifier = Modifier.size(22.dp)
     )
   }
 }
